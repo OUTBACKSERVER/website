@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Read-only subset of the shared OutbackServers schema.
+// Migrations are owned by apps/panel — do NOT run `prisma db push` here.
+
+enum UserRole {
+  USER
+  SUPPORT
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum HealthStatus {
+  OPERATIONAL
+  DEGRADED
+  MAJOR_OUTAGE
+  MAINTENANCE
+  OFFLINE
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PROVISIONING
+  PROVISIONED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id                String     @id @default(cuid())
+  username          String     @unique
+  email             String     @unique
+  passwordHash      String
+  role              UserRole   @default(USER)
+  status            UserStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt   DateTime?
+  twoFactorEnabled  Boolean    @default(false)
+  totpSecret        String?
+  totpBackupCodes   String[]   @default([])
+  theme             String     @default("system")
+  creditsCents      Int        @default(0)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  sessions          Session[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+  preference        UserPreference?
+  orders            Order[]
+
+  @@map("User")
+}
+
+model UserPreference {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme        String  @default("system")
+  notifications Json   @default("{}")
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Subscription {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id])
+  status    String    @default("pending_payment")
+  renewsAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  amountCents Int
+  currency    String   @default("USD")
+  status      String   @default("pending")
+  provider    String   @default("")
+  reference   String?
+  memo        String?
+  createdAt   DateTime @default(now())
+
+  orders      Order[]
+
+  @@index([userId, createdAt])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  priceCents  Int
+  currency    String   @default("USD")
+  interval    String   @default("month")
+  memoryMb    Int      @default(1024)
+  cpuPercent  Int      @default(100)
+  diskMb      Int      @default(5120)
+  maxServers  Int      @default(1)
+  cpuCores    Int      @default(0)
+  cpuThreads  Int      @default(0)
+  bandwidth   String   @default("")
+  regions     String[] @default([])
+  extrasPricing Json     @default("{}") // per-plan override of extra IP/RAM/storage/bandwidth prices
+  type        String   @default("vps") // vps | dedicated | game
+  active      Boolean  @default(true)
+  outOfStock  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  subscriptions Subscription[]
+  gamePlans     GamePlan[]
+  orders        Order[]
+}
+
+model CreditTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  amountCents Int
+  reason      String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ---- Game ordering (subset of panel schema) ----
+
+model ServerTemplate {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  slug           String   @unique
+  category       String   @default("game")
+  image          String
+  startupCommand String   @default("")
+  envVars        Json     @default("{}")
+  ports          Json     @default("[]")
+  minMemoryMb    Int      @default(512)
+  recommendedMemoryMb Int @default(2048)
+  minDiskMb      Int      @default(1024)
+  description    String   @default("")
+  createdAt      DateTime @default(now())
+
+  games Game[]
+}
+
+model Game {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String   @default("")
+  coverImage   String   @default("")
+  templateId   String?
+  template     ServerTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  featured     Boolean  @default(false)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  versions GameVersion[]
+  steps    GameConfigStep[]
+  plans    GamePlan[]
+  orders   Order[]
+}
+
+model GameVersion {
+  id        String   @id @default(cuid())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  label     String
+  edition   String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  @@index([gameId])
+}
+
+model GameConfigStep {
+  id         String   @id @default(cuid())
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  key        String
+  title      String
+  helpText   String   @default("")
+  type       String   @default("text") // text | select
+  required   Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  options    Json     @default("[]")   // [{value,label,description,when:{stepKey,equals}}]
+  validation Json     @default("{}")   // {minLength,maxLength,pattern,patternMessage}
+  dependsOn  Json     @default("{}")   // {stepKey, equals} — hidden until match
+
+  @@index([gameId, sortOrder])
+}
+
+model GamePlan {
+  id         String   @id @default(cuid())
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  priceCents Int?
+  active     Boolean  @default(true)
+  popular    Boolean  @default(false)
+  sortOrder  Int      @default(0)
+
+  orders Order[]
+
+  @@unique([gameId, productId])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId        String?
+  game          Game?       @relation(fields: [gameId], references: [id])
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  gamePlanId    String?
+  gamePlan      GamePlan?   @relation(fields: [gamePlanId], references: [id], onDelete: SetNull)
+  nodeId        String?
+  node          Node?       @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  paymentId     String?
+  payment       Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  serverId      String?
+  name          String      @default("")
+  config        Json        @default("{}")
+  billingPeriod String      @default("month")
+  months        Int         @default(1)
+  subtotalCents Int         @default(0)
+  discountCents Int         @default(0)
+  totalCents    Int         @default(0)
+  currency      String      @default("USD")
+  status        OrderStatus @default(PENDING_PAYMENT)
+  error         String      @default("")
+  promoCode     String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model PromoCode {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  percentOff     Int       @default(0) // 0-100
+  amountOffCents Int       @default(0) // fixed discount, whichever is larger wins
+  maxUses        Int       @default(0) // 0 = unlimited
+  uses           Int       @default(0)
+  expiresAt      DateTime?
+  active         Boolean   @default(true)
+  productIds     String[]  @default([]) // empty = works on every product
+  createdAt      DateTime  @default(now())
+}
+
+model Node {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  fqdn        String       @unique
+  scheme      String       @default("https")
+  region      String       @default("")
+  location    String       @default("")
+  memoryMb    Int          @default(0)
+  diskMb      Int          @default(0)
+  cpuCores    Float        @default(0)
+  status      HealthStatus @default(OFFLINE)
+  maintenance Boolean      @default(false)
+  lastSeenAt  DateTime?
+  updatedAt   DateTime     @updatedAt
+
+  orders Order[]
+}
+
+model Setting {
+  key   String @id
+  value String @default("")
+}
+
+// Read-only subset of the panel's external node table — used to show
+// available regions for VPS/dedicated orders. Panel owns the schema.
+enum ExternalNodeKind {
+  VPS
+  DEDICATED
+}
+
+model ExternalNode {
+  id         String           @id
+  name       String
+  kind       ExternalNodeKind
+  region     String           @default("")
+  status     String           @default("unknown")
+  lastSeenAt DateTime?
+}
