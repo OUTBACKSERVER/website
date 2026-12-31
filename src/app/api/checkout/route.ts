@@ -4,10 +4,14 @@ import { getSession } from "@/lib/auth";
 import { stripe, stripeEnabled } from "@/lib/stripe";
 import { isDevMode } from "@/lib/dev";
 import { checkPromo, redeemPromo } from "@/lib/promo";
+import { getCheckoutEnabled } from "@/lib/settings";
 
 export async function POST(req: Request) {
   const ctx = await getSession();
   if (!ctx) return NextResponse.json({ error: "login required" }, { status: 401 });
+  if (!(await getCheckoutEnabled())) {
+    return NextResponse.json({ error: "Checkout is currently disabled." }, { status: 403 });
+  }
 
   const { productId, promo: rawPromo } = await req.json().catch(() => ({}));
   const product = typeof productId === "string" ? await prisma.product.findUnique({ where: { id: productId } }) : null;

@@ -2,9 +2,10 @@ export const instant = false;
 
 import { requireAdmin } from "@/lib/auth";
 import { isDevMode } from "@/lib/dev";
-import { getSiteName } from "@/lib/settings";
+import { getCheckoutEnabled, getServerCreationEnabled, getSiteName } from "@/lib/settings";
 import { DevModeCard } from "@/components/dev-mode-card";
 import { SiteNameCard } from "@/components/site-name-card";
+import { StoreControlsCard } from "@/components/store-controls-card";
 import { UnstickCard } from "@/components/unstick-card";
 import { UpdateCard } from "@/components/update-card";
 
@@ -14,6 +15,7 @@ export default async function AdminSettingsPage() {
   await requireAdmin();
   const devMode = await isDevMode();
   const siteName = await getSiteName();
+  const [checkoutEnabled, serverCreationEnabled] = await Promise.all([getCheckoutEnabled(), getServerCreationEnabled()]);
 
   return (
     <div>
@@ -23,6 +25,7 @@ export default async function AdminSettingsPage() {
         <div className="mt-6 grid max-w-5xl gap-6 lg:grid-cols-2">
           <SiteNameCard name={siteName} />
           <DevModeCard enabled={devMode} />
+          <StoreControlsCard checkoutEnabled={checkoutEnabled} serverCreationEnabled={serverCreationEnabled} />
           <UnstickCard />
           <UpdateCard />
         </div>

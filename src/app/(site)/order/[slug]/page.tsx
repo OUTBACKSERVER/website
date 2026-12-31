@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { OrderWizard } from "@/components/order-wizard";
 import { BILLING_PERIODS } from "@/lib/order";
+import { getCheckoutEnabled } from "@/lib/settings";
 import { ArrowLeft } from "lucide-react";
 
 const STALE_MS = 90_000;
@@ -13,6 +14,7 @@ const STALE_MS = 90_000;
 export default async function OrderPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   await requireUser();
+  const checkoutEnabled = await getCheckoutEnabled();
 
   const [game, nodes, discountRows] = await Promise.all([
     prisma.game.findUnique({
@@ -91,7 +93,11 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
           {game.description && <p className="mt-2 text-muted">{game.description}</p>}
         </div>
 
-        {plans.length === 0 ? (
+        {!checkoutEnabled ? (
+          <div className="mt-10 rounded-2xl border border-border bg-card p-10 text-center text-muted">
+            Checkout is currently disabled — please check back later.
+          </div>
+        ) : plans.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-border bg-card p-10 text-center text-muted">
             This game isn't orderable yet — check back soon.
           </div>

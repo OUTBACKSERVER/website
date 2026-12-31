@@ -5,6 +5,8 @@ import { readFileSync } from "fs";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function pgSsl() {
+  const host = new URL(process.env.DATABASE_URL!).hostname;
+  if (["localhost", "127.0.0.1", "::1"].includes(host)) return false;
   if (process.env.DATABASE_CA_CERT_PATH) {
     return { ca: readFileSync(process.env.DATABASE_CA_CERT_PATH, "utf8"), rejectUnauthorized: true };
   }

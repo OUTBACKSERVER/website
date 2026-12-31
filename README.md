@@ -1,40 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OutbackServers — Website (`outbackservers.xyz`)
 
-## Getting Started
+Public storefront: marketing pages, game/VPS/dedicated product catalog,
+registration, Stripe checkout, donations, and customer dashboard links into
+the panel. Shares the same PostgreSQL database as the panel.
 
-First, run the development server:
+Next.js 16 (App Router, Turbopack), TypeScript, Tailwind CSS v4, Prisma 7,
+argon2id auth, DB-backed sessions, Stripe (checkout + webhooks).
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env   # DATABASE_URL, Stripe keys, panel/status URLs
+npm run db:push        # sync schema (shared DB — see panel repo)
+npm run dev            # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Env
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `DATABASE_URL` — shared Postgres (same DB as the panel)
+- `PGSSL_INSECURE` — set `true` only for local non-TLS Postgres
+- `NEXT_PUBLIC_PANEL_URL` — links into the panel (default dev: `http://localhost:40001`)
+- `NEXT_PUBLIC_STATUS_URL` — links to the status page
+- `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Structure
 
-## Learn More
+- `src/app/(site)/` — public pages (games, dedicated, donate, order, pay, dashboard)
+- `src/app/api/` — checkout, order, pay, promo, donate, Stripe webhooks
+- `src/lib/` — prisma client, auth, stripe helpers
+- `prisma/` — schema (subset of the shared panel schema)
 
-To learn more about Next.js, take a look at the following resources:
+## Notes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
----
-
-**Deploying to wispbyte.com? See [DEPLOY-wispbyte.md](DEPLOY-wispbyte.md).**
+- `postinstall` runs `prisma generate`.
+- Payments are Stripe test keys in dev; webhooks need `stripe listen` locally.
+- Orders created here are picked up by the panel's provisioning sweep.

@@ -7,6 +7,7 @@ import { getPlanRegions } from "@/lib/regions";
 import { getPlanOs } from "@/lib/os";
 import { isDevMode } from "@/lib/dev";
 import { checkPromo, redeemPromo } from "@/lib/promo";
+import { getCheckoutEnabled } from "@/lib/settings";
 
 const NAME_RE = /^[\w .\-[\]()]+$/;
 
@@ -24,6 +25,9 @@ type Body = {
 export async function POST(req: Request) {
   const ctx = await getSession();
   if (!ctx) return NextResponse.json({ error: "login required" }, { status: 401 });
+  if (!(await getCheckoutEnabled())) {
+    return NextResponse.json({ error: "Checkout is currently disabled." }, { status: 403 });
+  }
 
   const body = (await req.json().catch(() => ({}))) as Body;
   const { productId, period = "month" } = body;

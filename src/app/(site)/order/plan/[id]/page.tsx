@@ -8,11 +8,13 @@ import { getPlanRegions } from "@/lib/regions";
 import { getPlanOs } from "@/lib/os";
 import { PlanOrderWizard } from "@/components/plan-order-wizard";
 import { BILLING_PERIODS, mergePricing, mergeLimits } from "@/lib/order";
+import { getCheckoutEnabled } from "@/lib/settings";
 import { ArrowLeft } from "lucide-react";
 
 export default async function PlanOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireUser();
+  const checkoutEnabled = await getCheckoutEnabled();
 
   const product = await prisma.product.findUnique({ where: { id } });
   if (!product || !product.active || product.outOfStock || (product.type !== "vps" && product.type !== "dedicated")) notFound();
@@ -45,6 +47,11 @@ export default async function PlanOrderPage({ params }: { params: Promise<{ id: 
           <h1 className="text-3xl font-bold">{product.name}</h1>
           {product.description && <p className="mt-2 text-muted">{product.description}</p>}
         </div>
+        {!checkoutEnabled ? (
+          <div className="mt-10 rounded-2xl border border-border bg-card p-10 text-center text-muted">
+            Checkout is currently disabled — please check back later.
+          </div>
+        ) : (
         <PlanOrderWizard
           productId={product.id}
           planName={product.name}
@@ -60,6 +67,7 @@ export default async function PlanOrderPage({ params }: { params: Promise<{ id: 
           pricing={mergePricing(product.extrasPricing)}
           limits={mergeLimits(product.extrasPricing)}
         />
+        )}
       </main>
     </div>
   );

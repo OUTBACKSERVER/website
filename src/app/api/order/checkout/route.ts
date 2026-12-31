@@ -5,6 +5,7 @@ import { stripe, stripeEnabled } from "@/lib/stripe";
 import { computeTotals, periodMonths, stepVisible, validateAnswer, visibleOptions, type ConfigStep, type StepOption } from "@/lib/order";
 import { isDevMode } from "@/lib/dev";
 import { checkPromo, redeemPromo } from "@/lib/promo";
+import { getCheckoutEnabled } from "@/lib/settings";
 
 const STALE_MS = 90_000;
 
@@ -13,6 +14,9 @@ type AnswerMap = Record<string, string>;
 export async function POST(req: Request) {
   const ctx = await getSession();
   if (!ctx) return NextResponse.json({ error: "login required" }, { status: 401 });
+  if (!(await getCheckoutEnabled())) {
+    return NextResponse.json({ error: "Checkout is currently disabled." }, { status: 403 });
+  }
 
   const body = (await req.json().catch(() => ({}))) as {
     gameSlug?: string;

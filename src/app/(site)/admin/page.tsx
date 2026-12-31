@@ -86,7 +86,7 @@ export default async function AdminHubPage() {
           <div className="flex items-center gap-2 font-semibold"><ListOrdered className="h-5 w-5 text-accent" /> Orders & provisioning</div>
           <p className="mt-1 text-sm text-muted">
             Order fulfilment lives in the customer panel — paid orders provision automatically, and you can retry failures at{" "}
-            <a href={`${process.env.NEXT_PUBLIC_PANEL_URL ?? "http://localhost:40000"}/admin/orders`} className="text-accent hover:underline" target="_blank">
+            <a href={`${process.env.NEXT_PUBLIC_PANEL_URL ?? "http://localhost:40001"}/admin/orders`} className="text-accent hover:underline" target="_blank">
               Panel → Admin → Orders
             </a>
             . Billing, credits and subscriptions are under Panel → Admin → Billing.

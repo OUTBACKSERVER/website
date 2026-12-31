@@ -16,6 +16,29 @@ export async function setDevMode(enabled: boolean): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
+export async function setCheckoutEnabled(enabled: boolean): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  await prisma.setting.upsert({
+    where: { key: "store.checkoutEnabled" },
+    update: { value: enabled ? "true" : "false" },
+    create: { key: "store.checkoutEnabled", value: enabled ? "true" : "false" },
+  });
+  revalidatePath("/admin/settings");
+  revalidatePath("/order", "layout");
+  return { ok: true };
+}
+
+export async function setServerCreationEnabled(enabled: boolean): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  await prisma.setting.upsert({
+    where: { key: "server.creationEnabled" },
+    update: { value: enabled ? "true" : "false" },
+    create: { key: "server.creationEnabled", value: enabled ? "true" : "false" },
+  });
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+
 export async function saveSiteName(name: string): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();
   const trimmed = name.trim().slice(0, 60);
