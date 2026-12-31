@@ -5,6 +5,7 @@ import { z } from "zod";
 import argon2 from "argon2";
 import { prisma } from "@/lib/prisma";
 import { createSession, destroySession, verifyPassword, requireAdmin, requireUser } from "@/lib/auth";
+import { ensureAdminUser } from "@/lib/bootstrap";
 
 export type RegisterResult = { ok: boolean; error?: string };
 
@@ -55,6 +56,7 @@ export async function login(_prev: AuthResult | null, formData: FormData): Promi
   if (!parsed.success) return { ok: false, error: "Enter your username/email and password." };
 
   const { login: ident, password } = parsed.data;
+  await ensureAdminUser();
   const user = await prisma.user.findFirst({
     where: { OR: [{ username: ident }, { email: ident.toLowerCase() }] },
   });
