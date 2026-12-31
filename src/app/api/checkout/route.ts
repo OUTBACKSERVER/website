@@ -106,9 +106,14 @@ export async function POST(req: Request) {
       },
     }],
     metadata: { paymentId: payment.id, userId: ctx.user.id, productId: product.id },
-    success_url: `${origin}/dashboard?paid=1`,
-    cancel_url: `${origin}/games`,
+    ui_mode: "form",
+    billing_address_collection: "auto",
+    phone_number_collection: { enabled: false },
+    automatic_tax: { enabled: false },
+    submit_type: "auto",
+    integration_identifier: "custom_embedded_web_0001",
+    return_url: `${origin}/api/pay/return?session_id={CHECKOUT_SESSION_ID}`,
   });
   await prisma.payment.update({ where: { id: payment.id }, data: { reference: session.id } });
-  return NextResponse.json({ url: session.url });
+  return NextResponse.json({ url: `/pay?payment=${payment.id}` });
 }

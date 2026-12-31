@@ -1,0 +1,16 @@
+[Unit]
+Description=OutbackServers Website
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/outbackservers/apps/website
+EnvironmentFile=/opt/outbackservers/apps/website/.env
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=10
+User=outback
+
+[Install]
+WantedBy=multi-user.target

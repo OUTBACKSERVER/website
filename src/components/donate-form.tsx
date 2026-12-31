@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const PRESETS = [5, 10, 25, 50];
 
-export function DonateForm() {
+export function DonateForm({ siteName = "OutbackServers" }: { siteName?: string }) {
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export function DonateForm() {
     <Card className="mt-8">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg"><Heart className="size-5 text-primary" /> Make a donation</CardTitle>
-        <CardDescription>Pay whatever you like — every bit helps keep OutbackServers running.</CardDescription>
+        <CardDescription>Pay whatever you like — every bit helps keep {siteName} running.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2">

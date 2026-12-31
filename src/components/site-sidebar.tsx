@@ -38,7 +38,7 @@ const nav: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ];
 
-export function SiteSidebar({ username, isAdmin }: { username: string | null; isAdmin: boolean }) {
+export function SiteSidebar({ username, isAdmin, siteName = "OutbackServers" }: { username: string | null; isAdmin: boolean; siteName?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -46,7 +46,7 @@ export function SiteSidebar({ username, isAdmin }: { username: string | null; is
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center border-b px-5">
         <Link href="/" className="text-[15px] font-semibold tracking-tight">
-          OutbackServers
+          {siteName}
           <span className="ml-2 rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted">Store</span>
         </Link>
       </div>

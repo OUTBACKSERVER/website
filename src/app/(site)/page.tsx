@@ -4,6 +4,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { getSiteName } from "@/lib/settings";
 import { Server, ShieldCheck, Activity, Zap, ArrowRight } from "lucide-react";
 
 const STATUS = process.env.NEXT_PUBLIC_STATUS_URL ?? "http://localhost:3002";
@@ -15,7 +16,8 @@ const features = [
   { icon: ShieldCheck, title: "Crash recovery", desc: "Automatic restart with cooldowns, crash-loop detection and customer notifications." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const siteName = await getSiteName();
   return (
     <div className="flex min-h-svh flex-col">
       
@@ -55,7 +57,7 @@ export default function Home() {
 
       <footer className="border-t py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-sm text-muted-foreground">
-          <span>© OutbackServers</span>
+          <span>© {siteName}</span>
           <div className="flex gap-4">
             <a href={STATUS} className="hover:text-foreground">Status</a>
           </div>

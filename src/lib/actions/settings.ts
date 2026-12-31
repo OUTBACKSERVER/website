@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -13,6 +13,20 @@ export async function setDevMode(enabled: boolean): Promise<{ ok: boolean }> {
   });
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function saveSiteName(name: string): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const trimmed = name.trim().slice(0, 60);
+  if (!trimmed) return { ok: false, error: "Name can't be empty." };
+  await prisma.setting.upsert({
+    where: { key: "site.name" },
+    update: { value: trimmed },
+    create: { key: "site.name", value: trimmed },
+  });
+  revalidateTag("site-name", "max");
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

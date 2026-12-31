@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { stripe, stripeEnabled } from "@/lib/stripe";
+import { getSiteName } from "@/lib/settings";
 
 const MIN_CENTS = 100;   // $1
 const MAX_CENTS = 1000000; // $10,000
@@ -39,13 +40,18 @@ export async function POST(req: Request) {
       price_data: {
         currency: "usd",
         unit_amount: cents,
-        product_data: { name: "Donation to OutbackServers" },
+        product_data: { name: `Donation to ${await getSiteName()}` },
       },
     }],
     metadata: { paymentId: payment.id, userId: ctx.user.id },
-    success_url: `${origin}/dashboard?donated=1`,
-    cancel_url: `${origin}/donate`,
+    ui_mode: "form",
+    billing_address_collection: "auto",
+    phone_number_collection: { enabled: false },
+    automatic_tax: { enabled: false },
+    submit_type: "auto",
+    integration_identifier: "custom_embedded_web_0001",
+    return_url: `${origin}/api/pay/return?session_id={CHECKOUT_SESSION_ID}`,
   });
   await prisma.payment.update({ where: { id: payment.id }, data: { reference: session.id } });
-  return NextResponse.json({ url: session.url });
+  return NextResponse.json({ url: `/pay?payment=${payment.id}` });
 }
