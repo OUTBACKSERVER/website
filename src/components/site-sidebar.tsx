@@ -11,6 +11,7 @@ import {
   Heart,
   Activity,
   ShieldCheck,
+  BookOpen,
   LogOut,
   Menu,
   X,
@@ -35,6 +36,7 @@ const nav: NavItem[] = [
   { href: "/extras", label: "Extras", icon: Package },
   { href: "/donate", label: "Donate", icon: Heart },
   { href: STATUS_URL || "/status", label: "Status", icon: Activity, external: Boolean(STATUS_URL) },
+  { href: "/docs", label: "Docs", icon: BookOpen },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ];
 

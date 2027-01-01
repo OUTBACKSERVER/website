@@ -26,7 +26,7 @@ const sections: { h: string; body: string[] }[] = [
   {
     h: "4. How to request",
     body: [
-      "Open a ticket via the Support page (or contact us on Discord) within the refund window, including your order ID and reason. Approved refunds are returned to the original payment method and typically take 5–10 business days to appear.",
+      "Open a ticket via the Support page — choose the **Refund Request** category — within the refund window, including your order ID and reason. Approved refunds are returned to the original payment method and typically take 5–10 business days to appear.",
     ],
   },
   {
