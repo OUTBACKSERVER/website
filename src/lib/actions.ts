@@ -15,7 +15,6 @@ const schema = z.object({
   password: z.string().min(8).max(128),
 });
 
-const PANEL = process.env.NEXT_PUBLIC_PANEL_URL ?? "http://localhost:3000";
 
 export async function register(_prev: RegisterResult | null, formData: FormData): Promise<RegisterResult> {
   const parsed = schema.safeParse({
@@ -33,7 +32,7 @@ export async function register(_prev: RegisterResult | null, formData: FormData)
   });
   if (existing) return { ok: false, error: "Username or email already in use." };
 
-  await prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       username,
       email: email.toLowerCase(),
@@ -43,7 +42,8 @@ export async function register(_prev: RegisterResult | null, formData: FormData)
     },
   });
 
-  redirect(`${PANEL}/login?registered=1`);
+  await createSession(user.id);
+  redirect("/");
 }
 
 export type AuthResult = { ok: boolean; error?: string };
