@@ -53,7 +53,7 @@ export async function saveSiteName(name: string): Promise<{ ok: boolean; error?:
   return { ok: true };
 }
 
-import { DONATE_GOAL_KEY } from "@/lib/settings";
+import { DONATE_GOAL_KEY, DONATE_PROGRESS_RESET_KEY } from "@/lib/settings";
 
 export async function saveDonationGoal(title: string, targetAudDollars: number): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();
@@ -69,6 +69,18 @@ export async function saveDonationGoal(title: string, targetAudDollars: number):
       create: { key: DONATE_GOAL_KEY, value },
     });
   }
+  revalidatePath("/donate");
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+
+export async function resetDonationProgress(): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  await prisma.setting.upsert({
+    where: { key: DONATE_PROGRESS_RESET_KEY },
+    update: { value: new Date().toISOString() },
+    create: { key: DONATE_PROGRESS_RESET_KEY, value: new Date().toISOString() },
+  });
   revalidatePath("/donate");
   revalidatePath("/admin/settings");
   return { ok: true };

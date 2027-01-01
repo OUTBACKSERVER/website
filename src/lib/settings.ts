@@ -39,12 +39,27 @@ export async function getDonationGoal(): Promise<DonationGoal | null> {
   }
 }
 
+export const DONATE_PROGRESS_RESET_KEY = "donate.progressResetAt";
+
+export async function getDonationProgressResetAt(): Promise<Date | null> {
+  const row = await prisma.setting.findUnique({ where: { key: DONATE_PROGRESS_RESET_KEY } });
+  if (!row?.value) return null;
+  const d = new Date(row.value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 // Total paid donations converted back to AUD cents. New donations are stored
 // in AUD; older ones in the customer's presentment currency are converted at
-// current rates (small drift is acceptable for a progress bar).
+// current rates (small drift is acceptable for a progress bar). Donations
+// before the admin's last "reset progress" don't count.
 export async function getDonationRaisedAudCents(): Promise<number> {
+  const resetAt = await getDonationProgressResetAt();
   const payments = await prisma.payment.findMany({
-    where: { status: "paid", memo: { startsWith: "Donation" } },
+    where: {
+      status: "paid",
+      memo: { startsWith: "Donation" },
+      ...(resetAt ? { createdAt: { gt: resetAt } } : {}),
+    },
     select: { amountCents: true, currency: true },
   });
   if (payments.length === 0) return 0;

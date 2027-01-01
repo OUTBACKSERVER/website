@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveDonationGoal } from "@/lib/actions/settings";
+import { resetDonationProgress, saveDonationGoal } from "@/lib/actions/settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,19 @@ export function DonationGoalCard({ goal }: { goal: { title: string; targetAudCen
       } else {
         setSaved(false);
         setError(res.error ?? "Failed to save.");
+      }
+    });
+
+  const reset = () =>
+    start(async () => {
+      const res = await resetDonationProgress();
+      if (res.ok) {
+        setError(null);
+        setSaved(true);
+        router.refresh();
+      } else {
+        setSaved(false);
+        setError("Failed to reset.");
       }
     });
 
@@ -68,6 +81,9 @@ export function DonationGoalCard({ goal }: { goal: { title: string; targetAudCen
               Remove
             </Button>
           )}
+          <Button variant="outline" onClick={reset} disabled={pending}>
+            Reset progress
+          </Button>
           {saved && <span className="text-sm text-green-500">Saved</span>}
           {error && <span className="text-sm text-red-500">{error}</span>}
         </div>
