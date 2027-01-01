@@ -93,6 +93,14 @@ export function SiteSidebar({ username, isAdmin, siteName = "OutbackServers" }: 
         )}
       </nav>
 
+      <div className="flex items-center justify-center gap-3 border-t px-3 py-2 text-[11px] text-muted">
+        <Link href="/terms" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Terms</Link>
+        <span>·</span>
+        <Link href="/privacy" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Privacy</Link>
+        <span>·</span>
+        <Link href="/refund" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Refunds</Link>
+      </div>
+
       <div className="border-t p-3">
         <div className="flex items-center justify-between px-2 pb-2">
           <span className="truncate text-xs text-muted">{username ?? "Guest"}</span>
