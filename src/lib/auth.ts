@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomBytes } from "crypto";
@@ -52,6 +53,7 @@ export async function destroySession() {
 }
 
 export async function getSession(): Promise<{ session: Session; user: User } | null> {
+  await io();
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
