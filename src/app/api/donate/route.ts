@@ -44,6 +44,7 @@ export async function POST(req: Request) {
     description: `Donation to ${await getSiteName()}`,
     memo,
     origin,
+    recordAud: true,
   });
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: 503 });
   return NextResponse.json({ url: result.url });

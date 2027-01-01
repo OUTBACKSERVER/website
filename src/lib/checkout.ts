@@ -22,10 +22,14 @@ export async function startProviderCheckout(opts: {
   productId?: string;
   memo?: string | null;
   origin: string;
+  // Store the payment ledger row in AUD instead of the presentment currency
+  // (used for donations so goal totals stay exact).
+  recordAud?: boolean;
 }): Promise<{ url: string } | { error: string }> {
   const ccy: CheckoutCurrency = isCheckoutCurrency(opts.ccy) ? opts.ccy : "aud";
   const rates = await getRates();
-  const amountCents = convertAudCents(opts.audCents, ccy, rates);
+  const amountCents = opts.recordAud ? opts.audCents : convertAudCents(opts.audCents, ccy, rates);
+  const ledgerCurrency = opts.recordAud ? "AUD" : ccy;
 
   if (opts.provider === "paypal") {
     if (!paypalEnabled()) return { error: "PayPal isn't configured yet — please pay with Stripe." };
@@ -33,7 +37,7 @@ export async function startProviderCheckout(opts: {
       data: {
         userId: opts.userId,
         amountCents,
-        currency: ccy,
+        currency: ledgerCurrency,
         status: "pending",
         provider: "paypal",
         memo: opts.memo ?? null,
@@ -66,7 +70,7 @@ export async function startProviderCheckout(opts: {
     data: {
       userId: opts.userId,
       amountCents,
-      currency: ccy,
+      currency: ledgerCurrency,
       status: "pending",
       provider: "stripe",
       memo: opts.memo ?? null,

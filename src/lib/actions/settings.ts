@@ -53,6 +53,27 @@ export async function saveSiteName(name: string): Promise<{ ok: boolean; error?:
   return { ok: true };
 }
 
+import { DONATE_GOAL_KEY } from "@/lib/settings";
+
+export async function saveDonationGoal(title: string, targetAudDollars: number): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const t = title.trim().slice(0, 120);
+  const cents = Math.round(Number(targetAudDollars) * 100);
+  if (!t || !Number.isFinite(cents) || cents <= 0) {
+    await prisma.setting.deleteMany({ where: { key: DONATE_GOAL_KEY } });
+  } else {
+    const value = JSON.stringify({ title: t, targetAudCents: cents });
+    await prisma.setting.upsert({
+      where: { key: DONATE_GOAL_KEY },
+      update: { value },
+      create: { key: DONATE_GOAL_KEY, value },
+    });
+  }
+  revalidatePath("/donate");
+  revalidatePath("/admin/settings");
+  return { ok: true };
+}
+
 export type UnstickScope = "games" | "products" | "orders";
 
 export async function unstickItems(scope: UnstickScope): Promise<{ ok: boolean; count: number }> {
