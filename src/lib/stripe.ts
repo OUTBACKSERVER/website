@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { sendEmail, emailLayout } from "@/lib/email";
 import { toProviderMinor, type CheckoutCurrency } from "@/lib/currency";
 
 let client: Stripe | null = null;
@@ -72,14 +73,21 @@ export async function fulfillPayment(paymentId: string) {
   await prisma.payment.update({ where: { id: payment.id }, data: { status: "paid" } });
 
   // Order checkout — mark the order paid; the panel worker provisions the server.
-  const order = await prisma.order.findFirst({ where: { paymentId: payment.id, status: "PENDING_PAYMENT" } });
+  const order = await prisma.order.findFirst({
+    where: { paymentId: payment.id, status: "PENDING_PAYMENT" },
+    include: { user: { select: { email: true, username: true } } },
+  });
   if (order) {
     await prisma.order.update({ where: { id: order.id }, data: { status: "PAID" } });
+    void sendOrderEmails(order, payment).catch(() => {});
     return;
   }
 
   // Donations have no order/subscription — just record them as paid.
-  if (payment.memo?.startsWith("Donation")) return;
+  if (payment.memo?.startsWith("Donation")) {
+    void sendDonationReceipt(payment).catch(() => {});
+    return;
+  }
 
   // Activate the customer's newest pending subscription for this payment's user.
   if (!payment.userId) return;
@@ -92,5 +100,75 @@ export async function fulfillPayment(paymentId: string) {
     const renewsAt = new Date();
     renewsAt.setMonth(renewsAt.getMonth() + (sub.product.interval === "year" ? 12 : 1));
     await prisma.subscription.update({ where: { id: sub.id }, data: { status: "active", renewsAt } });
+    const buyer = await prisma.user.findUnique({ where: { id: payment.userId }, select: { email: true, username: true } });
+    if (buyer?.email) {
+      void sendEmail(
+        buyer.email,
+        `Payment receipt — ${money(payment.amountCents, payment.currency)}`,
+        emailLayout(
+          "Payment receipt",
+          `<p>Hi ${buyer.username},</p>
+           <p>Thanks for your payment of <strong>${money(payment.amountCents, payment.currency)}</strong> via ${payment.provider || "card"}.</p>
+           <p>This activates your <strong>${sub.product.name}</strong> subscription, renewing ${renewsAt.toUTCString().slice(0, 16)}.</p>`,
+        ),
+      ).catch(() => {});
+    }
   }
+}
+
+function money(cents: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-AU", { style: "currency", currency: (currency || "AUD").toUpperCase() }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${currency}`;
+  }
+}
+
+async function sendOrderEmails(
+  order: { id: string; name: string; totalCents: number; currency: string; user: { email: string | null; username: string } },
+  payment: { amountCents: number; currency: string; provider: string },
+) {
+  if (!order.user.email) return;
+  const amount = money(order.totalCents, order.currency || payment.currency);
+  const paid = money(payment.amountCents, payment.currency);
+  await sendEmail(
+    order.user.email,
+    `Order confirmed — ${order.name} (${amount})`,
+    emailLayout(
+      "Order confirmed",
+      `<p>Hi ${order.user.username},</p>
+       <p>Your order for <strong>${order.name}</strong> is confirmed — <strong>${amount}</strong> paid via ${payment.provider || "card"} (${paid}).</p>
+       <p>Your server is being provisioned and will appear in your panel dashboard shortly.</p>
+       <p>You can track progress and manage it from your panel.</p>`,
+    ),
+  );
+  await sendEmail(
+    order.user.email,
+    `Payment receipt — ${paid}`,
+    emailLayout(
+      "Payment receipt",
+      `<p>Hi ${order.user.username},</p>
+       <p>We received <strong>${paid}</strong> via ${payment.provider || "card"} for order <strong>${order.name}</strong>.</p>
+       <p>Keep this email for your records. Questions? Reply to this email or open a support ticket.</p>`,
+    ),
+  );
+}
+
+async function sendDonationReceipt(payment: { amountCents: number; currency: string; provider: string; userId: string | null; memo: string | null }) {
+  if (!payment.userId) return;
+  const user = await prisma.user.findUnique({ where: { id: payment.userId }, select: { email: true, username: true } });
+  if (!user?.email) return;
+  const amount = money(payment.amountCents, payment.currency);
+  const note = payment.memo?.replace(/^Donation\s*[-–—:]?\s*/i, "") ?? "";
+  await sendEmail(
+    user.email,
+    `Donation receipt — ${amount}`,
+    emailLayout(
+      "Thank you for your donation!",
+      `<p>Hi ${user.username},</p>
+       <p>We received your donation of <strong>${amount}</strong> via ${payment.provider || "card"}.</p>
+       ${note ? `<p><em>"${note}"</em></p>` : ""}
+       <p>It means a lot — thank you for supporting OutbackServers.</p>`,
+    ),
+  );
 }
