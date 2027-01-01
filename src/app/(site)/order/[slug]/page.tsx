@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { OrderWizard } from "@/components/order-wizard";
 import { BILLING_PERIODS } from "@/lib/order";
 import { getCheckoutEnabled } from "@/lib/settings";
+import { getRates } from "@/lib/currency";
+import { paypalEnabled } from "@/lib/paypal";
 import { ArrowLeft } from "lucide-react";
 
 const STALE_MS = 90_000;
@@ -16,7 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
   await requireUser();
   const checkoutEnabled = await getCheckoutEnabled();
 
-  const [game, nodes, discountRows] = await Promise.all([
+  const [game, nodes, discountRows, rates] = await Promise.all([
     prisma.game.findUnique({
       where: { slug },
       include: {
@@ -31,6 +33,7 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
     }),
     prisma.node.findMany({ where: { maintenance: false }, orderBy: [{ region: "asc" }, { name: "asc" }] }),
     prisma.setting.findMany({ where: { key: { startsWith: "billing.discount." } } }),
+    getRates(),
   ]);
   if (!game || !game.active) notFound();
 
@@ -111,6 +114,8 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
             plans={plans}
             nodes={nodeData}
             periods={periods}
+            rates={rates}
+            paypalEnabled={paypalEnabled()}
           />
         )}
       </main>

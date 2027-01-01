@@ -19,7 +19,7 @@ export type GameCard = {
 };
 
 function money(cents: number | null) {
-  return cents == null ? "—" : `$${(cents / 100).toFixed(2)}/mo`;
+  return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}/mo`;
 }
 
 export function GameGrid({ games, signedIn }: { games: GameCard[]; signedIn: boolean }) {

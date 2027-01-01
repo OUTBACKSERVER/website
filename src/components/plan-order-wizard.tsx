@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { computeTotals, periodLabel, EXTRA_PRICING, extrasMonthlyCents, ipExtraCents, emptyExtras, type BillingPeriod, type PlanExtras, type ExtraPricing, type ExtraLimits } from "@/lib/order";
 import { inputClass, btnPrimary } from "@/components/ui";
-import { currencySymbol } from "@/components/dedicated-browser";
+import { CHECKOUT_CURRENCIES, convertAudCents, formatMoney, type CheckoutCurrency } from "@/lib/currency";
 
 const fmtSize = (mb: number) => {
   const gb = mb / 1024;
@@ -14,12 +14,11 @@ const fmtSize = (mb: number) => {
 
 type Period = { key: BillingPeriod; label: string; months: number; discountPct: number };
 
-export function PlanOrderWizard({ productId, planName, planType, priceCents, currency, memoryMb, cpuPercent, diskMb, regions, oses, periods, pricing, limits }: {
+export function PlanOrderWizard({ productId, planName, planType, priceCents, memoryMb, cpuPercent, diskMb, regions, oses, periods, pricing, limits, rates, paypalEnabled }: {
   productId: string;
   planName: string;
   planType: string;
   priceCents: number;
-  currency: string;
   memoryMb: number;
   cpuPercent: number;
   diskMb: number;
@@ -28,6 +27,8 @@ export function PlanOrderWizard({ productId, planName, planType, priceCents, cur
   periods: Period[];
   pricing: ExtraPricing;
   limits: ExtraLimits;
+  rates: Record<CheckoutCurrency, number>;
+  paypalEnabled: boolean;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -43,6 +44,8 @@ export function PlanOrderWizard({ productId, planName, planType, priceCents, cur
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [promoPending, startPromo] = useTransition();
+  const [ccy, setCcy] = useState<CheckoutCurrency>("aud");
+  const [provider, setProvider] = useState<"stripe" | "paypal">("stripe");
 
   const steps = ["Server name", "Operating system", "IP addresses", "Region", "Add-ons", "Billing period", "Review"];
   const extrasMonthly = extrasMonthlyCents(extras, pricing, limits);
@@ -52,7 +55,7 @@ export function PlanOrderWizard({ productId, planName, planType, priceCents, cur
   const totals = computeTotals(monthlyCents, period, per?.discountPct ?? 0);
   const promoDiscount = appliedPromo?.discount ?? 0;
   const grandTotal = Math.max(0, totals.totalCents - promoDiscount);
-  const money = (c: number) => `${currencySymbol(currency)}${(c / 100).toFixed(2)}`;
+  const money = (c: number) => formatMoney(convertAudCents(c, ccy, rates), ccy);
 
   const applyPromo = () =>
     startPromo(async () => {
@@ -86,7 +89,7 @@ export function PlanOrderWizard({ productId, planName, planType, priceCents, cur
       const res = await fetch("/api/plan-order/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, name: name.trim(), os, ips, region, extras, period, promo: appliedPromo?.code }),
+        body: JSON.stringify({ productId, name: name.trim(), os, ips, region, extras, period, promo: appliedPromo?.code, currency: ccy, provider }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data.error ?? "Checkout failed."); return; }
@@ -268,6 +271,28 @@ export function PlanOrderWizard({ productId, planName, planType, priceCents, cur
               {appliedPromo && <div className="flex justify-between text-emerald-600 dark:text-emerald-400"><dt>Promo {appliedPromo.code}</dt><dd>−{money(appliedPromo.discount)}</dd></div>}
               <div className="flex justify-between text-lg font-bold"><dt>Total</dt><dd>{money(grandTotal)}</dd></div>
             </dl>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-medium text-muted">Currency</label>
+                <select value={ccy} onChange={(e) => setCcy(e.target.value as CheckoutCurrency)} className={`${inputClass} mt-1`}>
+                  {CHECKOUT_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.name} ({c.symbol})</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-muted">You pay the same amount, converted at checkout.</p>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted">Payment method</label>
+                <select value={provider} onChange={(e) => setProvider(e.target.value as "stripe" | "paypal")} className={`${inputClass} mt-1`}>
+                  <option value="stripe">Card / Stripe</option>
+                  {paypalEnabled && <option value="paypal">PayPal</option>}
+                </select>
+                {provider === "stripe" && (
+                  <p className="mt-1 text-[11px] text-muted">Card, Link, Cash App Pay, Amazon Pay, Klarna &amp; more via Stripe.</p>
+                )}
+              </div>
+            </div>
 
             <div className="mt-4">
               <label className="text-xs font-medium text-muted">Promo code</label>

@@ -11,6 +11,12 @@ import {
   visibleSteps,
   type ConfigStep,
 } from "@/lib/order";
+import {
+  CHECKOUT_CURRENCIES,
+  convertAudCents,
+  formatMoney,
+  type CheckoutCurrency,
+} from "@/lib/currency";
 
 type Plan = {
   id: string;
@@ -34,10 +40,6 @@ const BUILTIN = ["type", "plan", "location", "billing", "review"] as const;
 type BuiltinStep = (typeof BUILTIN)[number];
 type AnyStep = ConfigStep | { builtin: BuiltinStep };
 
-function money(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 export function OrderWizard({
   gameSlug,
   gameName,
@@ -47,6 +49,8 @@ export function OrderWizard({
   plans,
   nodes,
   periods,
+  rates,
+  paypalEnabled,
 }: {
   gameSlug: string;
   gameName: string;
@@ -56,6 +60,8 @@ export function OrderWizard({
   plans: Plan[];
   nodes: NodeOpt[];
   periods: Period[];
+  rates: Record<CheckoutCurrency, number>;
+  paypalEnabled: boolean;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -74,6 +80,10 @@ export function OrderWizard({
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [ccy, setCcy] = useState<CheckoutCurrency>("aud");
+  const [provider, setProvider] = useState<"stripe" | "paypal">("stripe");
+
+  const fmt = (c: number) => formatMoney(convertAudCents(c, ccy, rates), ccy);
 
   const configSteps = useMemo(() => visibleSteps(steps, answers), [steps, answers]);
   const allSteps: AnyStep[] = useMemo(
@@ -103,7 +113,7 @@ export function OrderWizard({
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; discountCents?: number; error?: string };
       if (!res.ok) { setAppliedPromo(null); setPromoMsg(data.error ?? "Invalid promo code."); return; }
       setAppliedPromo({ code: data.code ?? promo.toUpperCase(), discount: data.discountCents ?? 0 });
-      setPromoMsg(`Promo ${data.code} applied — saves ${money(data.discountCents ?? 0)}.`);
+      setPromoMsg(`Promo ${data.code} applied — saves ${fmt(data.discountCents ?? 0)}.`);
     });
   }
 
@@ -195,6 +205,8 @@ export function OrderWizard({
           nodeId,
           period,
           promo: appliedPromo?.code,
+          currency: ccy,
+          provider,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -243,6 +255,12 @@ export function OrderWizard({
             setPeriod={setPeriod}
             totals={totals}
             grandTotal={grandTotal}
+            money={fmt}
+            ccy={ccy}
+            setCcy={setCcy}
+            provider={provider}
+            setProvider={setProvider}
+            paypalEnabled={paypalEnabled}
             promo={promo}
             setPromo={(v) => { setPromo(v.toUpperCase()); setAppliedPromo(null); setPromoMsg(null); }}
             appliedPromo={appliedPromo}
@@ -366,6 +384,12 @@ function BuiltinStepView(props: {
   setPeriod: (v: string) => void;
   totals: { months: number; subtotalCents: number; discountCents: number; totalCents: number } | null;
   grandTotal: number | null;
+  money: (c: number) => string;
+  ccy: CheckoutCurrency;
+  setCcy: (v: CheckoutCurrency) => void;
+  provider: "stripe" | "paypal";
+  setProvider: (v: "stripe" | "paypal") => void;
+  paypalEnabled: boolean;
   promo: string;
   setPromo: (v: string) => void;
   appliedPromo: { code: string; discount: number } | null;
@@ -374,7 +398,7 @@ function BuiltinStepView(props: {
   applyPromo: () => void;
   provisionable: boolean;
 }) {
-  const { step } = props;
+  const { step, money } = props;
   if (step === "type") {
     const types = [
       { key: "game", label: "Game plans", desc: "Game-optimised servers — auto-provisioned with your chosen game version and software." },
@@ -545,6 +569,35 @@ function BuiltinStepView(props: {
           <div className="flex justify-between border-t border-border pt-2 font-semibold"><span>Total due today</span><span>{money(props.grandTotal ?? props.totals.totalCents)}</span></div>
         </div>
       )}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="text-xs font-medium text-muted">Currency</label>
+          <select
+            value={props.ccy}
+            onChange={(e) => props.setCcy(e.target.value as CheckoutCurrency)}
+            className={`${inputClass} mt-1`}
+          >
+            {CHECKOUT_CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>{c.name} ({c.symbol})</option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-muted">Prices shown in {props.ccy.toUpperCase()} — you pay the same amount, converted at checkout.</p>
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted">Payment method</label>
+          <select
+            value={props.provider}
+            onChange={(e) => props.setProvider(e.target.value as "stripe" | "paypal")}
+            className={`${inputClass} mt-1`}
+          >
+            <option value="stripe">Card / Stripe{props.paypalEnabled ? "" : " (PayPal unavailable)"}</option>
+            {props.paypalEnabled && <option value="paypal">PayPal</option>}
+          </select>
+          {props.provider === "stripe" && (
+            <p className="mt-1 text-[11px] text-muted">Card, Link, Cash App Pay, Amazon Pay, Klarna &amp; more via Stripe.</p>
+          )}
+        </div>
+      </div>
       {plan && (
         <div className="mt-3">
           <label className="text-xs font-medium text-muted">Promo code</label>

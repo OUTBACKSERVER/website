@@ -4,12 +4,14 @@ import { requireUser } from "@/lib/auth";
 import { getSiteName } from "@/lib/settings";
 import { DonateForm } from "@/components/donate-form";
 import { Heart } from "lucide-react";
+import { getRates } from "@/lib/currency";
+import { paypalEnabled } from "@/lib/paypal";
 
 export const metadata = { title: "Donate" };
 
 export default async function DonatePage() {
   await requireUser();
-  const siteName = await getSiteName();
+  const [siteName, rates] = await Promise.all([getSiteName(), getRates()]);
 
   return (
     <div>
@@ -28,7 +30,7 @@ export default async function DonatePage() {
             regions, bigger plans and faster hardware.
           </p>
         </div>
-        <DonateForm siteName={siteName} />
+        <DonateForm siteName={siteName} rates={rates} paypalEnabled={paypalEnabled()} />
       </main>
     </div>
   );

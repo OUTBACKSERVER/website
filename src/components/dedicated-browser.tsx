@@ -35,7 +35,13 @@ const fmtSize = (mb: number) => {
   return gb >= 1024 ? `${(gb / 1024).toFixed(gb % 1024 ? 1 : 0)} TB` : `${gb.toFixed(gb % 1 ? 1 : 0)} GB`;
 };
 
-export const currencySymbol = (c: string) => (c.toUpperCase() === "EUR" ? "€" : c.toUpperCase() === "GBP" ? "£" : "$");
+export const currencySymbol = (c: string) => {
+  const u = c.toUpperCase();
+  if (u === "EUR") return "€";
+  if (u === "GBP") return "£";
+  if (u === "AUD") return "A$";
+  return "$";
+};
 
 export function DedicatedBrowser({ plans }: { plans: Plan[] }) {
   const [type, setType] = useState<PlanKind>("dedicated");

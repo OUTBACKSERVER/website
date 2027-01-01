@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { stripe, stripeEnabled } from "@/lib/stripe";
+import { stripeEnabled } from "@/lib/stripe";
+import { paypalEnabled } from "@/lib/paypal";
+import { startProviderCheckout, parseProvider } from "@/lib/checkout";
 import { computeTotals, periodMonths, parseExtras, extrasMonthlyCents, ipExtraCents, mergePricing, mergeLimits, effectiveLimit } from "@/lib/order";
 import { getPlanRegions } from "@/lib/regions";
 import { getPlanOs } from "@/lib/os";
@@ -20,6 +22,8 @@ type Body = {
   extras?: unknown;
   period?: string;
   promo?: string;
+  currency?: string;
+  provider?: string;
 };
 
 export async function POST(req: Request) {
@@ -112,14 +116,14 @@ export async function POST(req: Request) {
           subtotalCents,
           discountCents,
           totalCents,
-          currency: product.currency,
+          currency: "AUD",
           status: "PAID",
           promoCode,
         },
       });
       const p = await tx.payment.create({
         data: {
-          userId: ctx.user.id, amountCents: totalCents, currency: product.currency,
+          userId: ctx.user.id, amountCents: totalCents, currency: "AUD",
           status: "paid", provider: devMode ? "dev" : "credits",
           memo: devMode ? "Dev mode — free checkout" : null,
         },
@@ -149,48 +153,34 @@ export async function POST(req: Request) {
       subtotalCents,
       discountCents,
       totalCents,
-      currency: product.currency,
+      currency: "AUD",
       status: "PENDING_PAYMENT",
       promoCode,
     },
   });
   if (promoCode) await redeemPromo(promoCode);
 
-  const s = stripe();
-  if (!s || !stripeEnabled()) {
+  // ---- No payment provider configured → manual pending payment ----
+  if (!stripeEnabled() && !paypalEnabled()) {
     const payment = await prisma.payment.create({
-      data: { userId: ctx.user.id, amountCents: totalCents, currency: product.currency, status: "pending", provider: "manual" },
+      data: { userId: ctx.user.id, amountCents: totalCents, currency: "AUD", status: "pending", provider: "manual" },
     });
     await prisma.order.update({ where: { id: order.id }, data: { paymentId: payment.id } });
     return NextResponse.json({ url: `/dashboard?order=${order.id}&ordered=1` });
   }
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
-  const payment = await prisma.payment.create({
-    data: { userId: ctx.user.id, amountCents: totalCents, currency: product.currency.toLowerCase(), status: "pending", provider: "stripe" },
+  const result = await startProviderCheckout({
+    provider: parseProvider(body.provider),
+    audCents: totalCents,
+    ccy: typeof body.currency === "string" ? body.currency : "aud",
+    userId: ctx.user.id,
+    email: ctx.user.email,
+    description: `${product.name} — ${name}`,
+    orderId: order.id,
+    productId: product.id,
+    origin,
   });
-  await prisma.order.update({ where: { id: order.id }, data: { paymentId: payment.id } });
-
-  const session = await s.checkout.sessions.create({
-    mode: "payment",
-    customer_email: ctx.user.email ?? undefined,
-    line_items: [{
-      quantity: 1,
-      price_data: {
-        currency: product.currency.toLowerCase(),
-        unit_amount: totalCents,
-        product_data: { name: `${product.name} — ${name}` },
-      },
-    }],
-    metadata: { paymentId: payment.id, userId: ctx.user.id, orderId: order.id },
-    ui_mode: "form",
-    billing_address_collection: "auto",
-    phone_number_collection: { enabled: false },
-    automatic_tax: { enabled: false },
-    submit_type: "auto",
-    integration_identifier: "custom_embedded_web_0001",
-    return_url: `${origin}/api/pay/return?session_id={CHECKOUT_SESSION_ID}`,
-  });
-  await prisma.payment.update({ where: { id: payment.id }, data: { reference: session.id } });
-  return NextResponse.json({ url: `/pay?payment=${payment.id}` });
+  if ("error" in result) return NextResponse.json({ error: result.error }, { status: 503 });
+  return NextResponse.json({ url: result.url });
 }

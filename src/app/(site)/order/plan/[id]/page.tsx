@@ -9,6 +9,8 @@ import { getPlanOs } from "@/lib/os";
 import { PlanOrderWizard } from "@/components/plan-order-wizard";
 import { BILLING_PERIODS, mergePricing, mergeLimits } from "@/lib/order";
 import { getCheckoutEnabled } from "@/lib/settings";
+import { getRates } from "@/lib/currency";
+import { paypalEnabled } from "@/lib/paypal";
 import { ArrowLeft } from "lucide-react";
 
 export default async function PlanOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +21,10 @@ export default async function PlanOrderPage({ params }: { params: Promise<{ id: 
   const product = await prisma.product.findUnique({ where: { id } });
   if (!product || !product.active || product.outOfStock || (product.type !== "vps" && product.type !== "dedicated")) notFound();
 
-  const discountRows = await prisma.setting.findMany({ where: { key: { startsWith: "billing.discount." } } });
+  const [discountRows, rates] = await Promise.all([
+    prisma.setting.findMany({ where: { key: { startsWith: "billing.discount." } } }),
+    getRates(),
+  ]);
 
   // Plans can be restricted to specific regions — empty means all regions of that type.
   const allRegions = await getPlanRegions(product.type === "vps" ? "vps" : "dedicated");
@@ -57,7 +62,6 @@ export default async function PlanOrderPage({ params }: { params: Promise<{ id: 
           planName={product.name}
           planType={product.type}
           priceCents={product.priceCents}
-          currency={product.currency}
           memoryMb={product.memoryMb}
           cpuPercent={product.cpuPercent}
           diskMb={product.diskMb}
@@ -66,6 +70,8 @@ export default async function PlanOrderPage({ params }: { params: Promise<{ id: 
           periods={periods}
           pricing={mergePricing(product.extrasPricing)}
           limits={mergeLimits(product.extrasPricing)}
+          rates={rates}
+          paypalEnabled={paypalEnabled()}
         />
         )}
       </main>

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { stripe, stripeEnabled } from "@/lib/stripe";
 import { EmbeddedCheckout } from "./embedded-checkout";
+import { formatMoney } from "@/lib/currency";
 
 export default async function PayPage({
   searchParams,
@@ -43,7 +44,7 @@ export default async function PayPage({
     <div className="mx-auto max-w-xl px-4 py-8">
       <h1 className="mb-1 text-2xl font-bold">Complete payment</h1>
       <p className="mb-6 text-sm text-muted">
-        ${(payment.amountCents / 100).toFixed(2)} {payment.currency.toUpperCase()}
+        {formatMoney(payment.amountCents, payment.currency)}
       </p>
       <EmbeddedCheckout clientSecret={clientSecret} publishableKey={publishableKey} />
     </div>
